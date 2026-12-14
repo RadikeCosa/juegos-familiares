@@ -77,3 +77,9 @@ Realtime genérica.
 Futuras utilidades —juegos u otra clase de experiencia— servirán para descubrir
 qué capacidades son realmente compartidas. Cada utilidad deberá conservar su
 propio dominio hasta que exista evidencia concreta de reutilización.
+
+## Geografía
+
+Exploración individual de Sudamérica y avance del grupo, sin sala compartida.
+Contrato en [Geografía](games/geografia/product-brief.md). Su publicación requiere
+autorización y verificación; la presencia del código no acredita activación.
