@@ -27,11 +27,11 @@ export default function GeographyFamily(){
  },[]);
  const approved=board?.members.filter(member=>member.state==='approved').length??0;
  return <section className={game.games} aria-labelledby="family-title">
-  <Link className={game.secondary} href="/geografia/jugar">← Mis partidas</Link><p className={game.kicker}>Sudamérica · En grupo</p><h1 id="family-title">Un viaje compartido</h1><p>Cada uno juega a su ritmo. Acá celebramos lo que vamos aprendiendo juntos.</p>
+  <Link className={game.secondary} href="/geografia/jugar">← Volver a jugar</Link><p className={game.kicker}>Sudamérica · En grupo</p><h1 id="family-title">Así va el grupo</h1><p>Banderas, capitales y un desafío compartido: completar Sudamérica.</p>
   {error?<p role="alert" className={game.error}>{error}</p>:null}
   {!board&&!error?<p role="status">Buscando el avance del grupo…</p>:null}
   {board?<>
-   <p role="status" className={styles.summary}>{approved} de {board.members.length} integrantes aprobaron Sudamérica.</p>
+   <p role="status" className={styles.summary}>{approved} de {board.members.length} integrantes completaron Sudamérica.</p>
    {board.allApproved?<p className={game.feedback}>¡El grupo completó Sudamérica!</p>:null}
    {board.members.length?<ul className={styles.members} aria-label="Avance por integrante">{board.members.map(member=><li key={member.id}><strong>{member.name}</strong><span className={member.state==='approved'?styles.approved:styles.state}>{member.state==='approved'?<span aria-hidden="true">✓ </span>:null}{labels[member.state]}</span></li>)}</ul>:<p>Todavía no hay integrantes activos.</p>}
   </>:null}

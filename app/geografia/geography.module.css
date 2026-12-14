@@ -1,5 +1,6 @@
-.content { max-width: 1040px; margin: 0 auto; padding: 28px 0 64px; }
-.content h1,.content h2,.content h3 { font-family: var(--font-heading),sans-serif; text-wrap: balance; }
+.frame { display: grid; gap: 16px; width: min(100%,1040px); margin: 0 auto; }
+.content { color-scheme: light; color: #28372e; background: #fffdf8; border: 1px solid #dce3d8; border-radius: 24px; width: 100%; max-width: 1040px; margin: 0 auto; padding: 24px 24px 40px; }
+.content h1,.content h2,.content h3 { color: #28372e; font-family: var(--font-heading),sans-serif; text-wrap: balance; }
 .content h1 { font-size: clamp(2rem,5vw,3.2rem); line-height: 1.15; margin: 12px 0 16px; letter-spacing: -.04em; }
 .content h2 { margin: 0 0 16px; font-size: 1.5rem; }
 .content p { line-height: 1.65; }
@@ -41,3 +42,5 @@
 .factsDisclosure summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; color: #315c43; }
 .factsDisclosure[open] .facts { margin-bottom: 0; }
 .content :is(a,summary,button):focus-visible { outline: 3px solid #315c43; outline-offset: 4px; }
+
+@media(max-width:760px) { .content { padding: 16px 16px 28px; } }

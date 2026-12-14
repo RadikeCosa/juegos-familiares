@@ -2389,3 +2389,11 @@ body {
 .tutti-review__navigation > span {
   white-space: nowrap;
 }
+
+.game-entry__art--geography {
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+  font-size: clamp(3rem, 14vw, 5rem);
+  line-height: 1;
+}

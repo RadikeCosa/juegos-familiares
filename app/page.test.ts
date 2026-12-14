@@ -61,6 +61,21 @@ describe("homepage group experience", () => {
     expect(markup).not.toMatch(/<details[^>]*open/);
   });
 
+  it("keeps enabled Geography among games before group content in every bootstrap state", () => {
+    const states: PlatformBootstrapState[] = [
+      recognized, { status: "loading" }, { status: "unrecognized", reason: "no-auth" },
+      { status: "connection-error" }, { status: "inconsistent", reason: "player-without-group" }
+    ];
+    for (const state of states) {
+      const markup = renderToStaticMarkup(renderPlatformHomeContext(state, { status: "absent" }, { geographyEnabled: true }));
+      expect(markup).toContain('href="/geografia"');
+      expect(markup).toContain('game-entry__art--geography');
+      expect(markup.indexOf('geography-entry-title')).toBeLessThan(markup.indexOf('home-platform-context'));
+      expect(markup.indexOf('geography-entry-title')).toBeLessThan(markup.indexOf('tutti-frutti-entry-title'));
+      expect(renderToStaticMarkup(renderPlatformHomeContext(state, { status: "absent" }))).not.toContain('href="/geografia"');
+    }
+  });
+
   it("routes recognized users directly to an active Room", () => {
     const markup = renderToStaticMarkup(renderPlatformHomeContext(recognized, {
       status: "success", room: { id: "room-1", code: "AB7KQ2M4", status: "lobby", gameType: "impostor" }
