@@ -1,5 +1,8 @@
+import Link from "next/link";
 import Image from "next/image";
 import { PlatformHomeContextShell } from "./platform-home-context-shell";
+
+export const dynamic = "force-dynamic";
 
 export default function Home() {
   return (
@@ -28,6 +31,7 @@ export default function Home() {
 
         <div className="home-game-stack">
           <PlatformHomeContextShell />
+          {process.env.GEOGRAPHY_ENABLED === "true" && <section className="game-entry"><div className="game-entry__content"><p className="game-entry__label">Exploración</p><h2>Geografía</h2><p>Banderas y capitales de Sudamérica, a tu ritmo.</p><Link className="game-entry__cta" href="/geografia">Explorar Sudamérica</Link></div></section>}
         </div>
       </div>
     </main>
