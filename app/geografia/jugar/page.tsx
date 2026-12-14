@@ -1,5 +1,6 @@
+import { GeographyAccess } from "../Access";
 import { notFound } from "next/navigation";
 import { GeographyFrame } from "../Study";
 import { GeographyGames } from "../Game";
 export const dynamic="force-dynamic";
-export default async function Page() {if(process.env.GEOGRAPHY_ENABLED!=="true")notFound();return <GeographyFrame><GeographyGames /></GeographyFrame>;}
+export default async function Page() {if(process.env.GEOGRAPHY_ENABLED!=="true")notFound();return <GeographyFrame><GeographyAccess><GeographyGames /></GeographyAccess></GeographyFrame>;}
