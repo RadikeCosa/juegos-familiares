@@ -14,6 +14,7 @@ if (!env.DB_URL || !env.API_URL || !env.PUBLISHABLE_KEY
   throw new Error("This validator requires the project's local Supabase instance.");
 }
 
+const positiveScores = process.argv.includes("--positive-scores");
 const quote = value => "'" + String(value).replaceAll("'", "''") + "'";
 const psql = sql => execFileSync("psql", [env.DB_URL, "-qAt", "-v", "ON_ERROR_STOP=1", "-c", sql], {
   encoding: "utf8", stdio: ["ignore", "pipe", "pipe"]
@@ -50,14 +51,15 @@ function prepareReview(sessionId, roundId, callerId) {
     + "::uuid and session_id=" + quote(sessionId) + "::uuid");
 }
 
-const [host, member, third, newcomer, outsider] = await Promise.all([
-  identity(), identity(), identity(), identity(), identity()
+const [host, member, third, newcomer, outsider, former, noAnswers] = await Promise.all([
+  identity(), identity(), identity(), identity(), identity(), identity(), identity()
 ]);
 await markClientAsPlatformAdmin(host.instance, psql, quote);
 const group = (await rpc(host, "create_group_with_admin_player", {
   group_name: "Tutti Finish 15 " + randomUUID().slice(0, 8), player_nickname: "Host"
 }))[0];
-for (const [person, nickname] of [[member, "Member"], [third, "Third"], [newcomer, "Newcomer"]]) {
+for (const [person, nickname] of [[member, "Member"], [third, "Third"], [newcomer, "Newcomer"],
+  [former, "Former"], [noAnswers, "No Answers"]]) {
   await rpc(person, "join_group_with_invitation", {
     invitation_code: group.invitation_code, player_nickname: nickname
   });
@@ -68,19 +70,34 @@ await rpc(outsider, "create_group_with_admin_player", {
 });
 
 const room = (await rpc(host, "create_room", { requested_game_type: "tutti_frutti" }))[0];
-for (const person of [member, third]) {
+for (const person of [member, third, noAnswers]) {
   await rpc(person, "join_room_by_code", {
     room_code: room.room_join_code, expected_game_type: "tutti_frutti"
   });
 }
+await rpc(former, "join_room_by_code", {
+  room_code: room.room_join_code, expected_game_type: "tutti_frutti"
+});
+await rpc(former, "leave_room");
 const started = await rpc(host, "start_tutti_frutti_session", { target_room_id: room.room_id });
 const hostId = psql("select id from public.players where auth_user_id=" + quote(host.userId) + "::uuid");
+const memberId = psql("select id from public.players where auth_user_id=" + quote(member.userId) + "::uuid");
+const thirdId = psql("select id from public.players where auth_user_id=" + quote(third.userId) + "::uuid");
+const noAnswersId = psql("select id from public.players where auth_user_id=" + quote(noAnswers.userId) + "::uuid");
 const rosterCount = psql("select count(*) from public.room_session_participants where session_id="
   + quote(started.sessionId) + "::uuid");
-equal(rosterCount, "3", "the session roster is frozen before postgame membership changes");
+equal(rosterCount, "4", "the session roster is frozen before postgame membership changes");
 
 // Keep this fixture short while preserving the configured-round invariant.
 psql("update public.tutti_frutti_sessions set round_count=3 where id=" + quote(started.sessionId) + "::uuid");
+const finalCategories = JSON.parse(psql("select json_agg(position order by position) from public.tutti_frutti_session_categories where session_id="
+  + quote(started.sessionId) + "::uuid"));
+assert(finalCategories.length >= 3, "the fixture includes multiple scoring categories");
+if (positiveScores) {
+  psql("insert into public.tutti_frutti_answers(session_id,round_id,player_id,category_position,original_text,normalized_value) values ("
+    + quote(started.sessionId) + "::uuid," + quote(started.round.id) + "::uuid," + quote(hostId)
+    + "::uuid," + finalCategories[0] + ",'Anterior','anterior')");
+}
 prepareReview(started.sessionId, started.round.id, hostId);
 const roundOne = await rpc(host, "score_tutti_frutti_round", {
   target_room_id: room.room_id, target_round_id: started.round.id
@@ -121,6 +138,23 @@ psql("update public.tutti_frutti_letter_candidates set status='accepted' where r
   + "called_by_player_id=" + quote(hostId) + "::uuid, locked_at=clock_timestamp(), scored_at=clock_timestamp() where id="
   + quote(roundTwoId) + "::uuid");
 
+psql("insert into public.tutti_frutti_answers(session_id,round_id,player_id,category_position,original_text,normalized_value) "
+  + "select " + quote(started.sessionId) + "::uuid," + quote(roundThreeId) + "::uuid,roster.player_id,categories.position,'','' "
+  + "from public.room_session_participants roster cross join public.tutti_frutti_session_categories categories "
+  + "where roster.session_id=" + quote(started.sessionId) + "::uuid and categories.session_id="
+  + quote(started.sessionId) + "::uuid and roster.player_id <> " + quote(noAnswersId) + "::uuid "
+  + "and not (roster.player_id=" + quote(thirdId) + "::uuid and categories.position="
+  + "(select max(position) from public.tutti_frutti_session_categories where session_id="
+  + quote(started.sessionId) + "::uuid))");
+
+if (positiveScores) {
+  psql("update public.tutti_frutti_answers set original_text='Unica',normalized_value='unica' where round_id="
+    + quote(roundThreeId) + "::uuid and player_id=" + quote(hostId) + "::uuid and category_position=" + finalCategories[0]);
+  psql("update public.tutti_frutti_answers set original_text='Compartida',normalized_value='compartida' where round_id="
+    + quote(roundThreeId) + "::uuid and player_id in (" + quote(hostId) + "::uuid," + quote(thirdId)
+    + "::uuid) and category_position=" + finalCategories[1]);
+}
+
 const closeArgs = { target_room_id: room.room_id, target_round_id: roundThreeId };
 const [closed, raced] = await Promise.all([
   rpc(host, "score_tutti_frutti_round", closeArgs),
@@ -134,21 +168,46 @@ equal(psql("select finished_at=scored_at from public.room_sessions join public.t
   + quote(started.sessionId) + "::uuid and tutti_frutti_rounds.id=" + quote(roundThreeId) + "::uuid"),
   "t", "the session and final round use one timestamp");
 equal(psql("select count(*) from public.room_participants where room_id=" + quote(room.room_id) + "::uuid"),
-  "3", "Room participants survive the return to lobby");
+  "4", "Room participants survive the return to lobby");
 equal(psql("select count(*) from public.player_active_room_slots where room_id=" + quote(room.room_id) + "::uuid"),
-  "3", "active Room slots survive the return to lobby");
+  "4", "active Room slots survive the return to lobby");
 
 const finalResult = await rpc(member, "get_tutti_frutti_final_result", {
   target_session_id: started.sessionId
 });
-equal(finalResult.totals.length, 3, "the final result includes the frozen roster");
-equal(finalResult.winnerPlayerIds.length, 3, "a three-player tie returns every winner");
-assert(finalResult.totals.every(total => total.rank === 1), "a three-player tie assigns rank one to all");
-equal(finalResult.isTie, true, "the final result marks a tie");
+equal(finalResult.totals.length, 4, "the final result includes the frozen roster");
+if (positiveScores) {
+  const hostTotal = finalResult.totals.find(total => total.playerId === hostId);
+  equal(hostTotal.lastRoundPoints, 15, "the final subtotal includes unique and shared answers (10 + 5)");
+  equal(hostTotal.totalPoints, 25, "the cumulative score also includes the previous round");
+  equal(hostTotal.rank, 1, "ranking still uses the cumulative score");
+  equal(finalResult.winnerPlayerIds.join(","), hostId, "the cumulative leader is the only winner");
+  equal(finalResult.isTie, false, "different cumulative scores do not produce a tie");
+} else {
+  equal(finalResult.winnerPlayerIds.length, 4, "a four-player tie returns every winner");
+  assert(finalResult.totals.every(total => total.rank === 1), "a four-player tie assigns rank one to all");
+  equal(finalResult.isTie, true, "the final result marks a tie");
+  equal(finalResult.totals.find(total => total.playerId === hostId).lastRoundPoints, 0,
+    "complete saved zero-point answers return a confirmed zero subtotal");
+}
 equal(finalResult.canReturnToRoom, true, "a current participant can return to the lobby");
+assert(finalResult.totals.find(total => total.playerId === memberId).lastRoundPoints === 0,
+  "complete saved zero-point answers return zero for every fully represented participant");
+equal(finalResult.totals.find(total => total.playerId === thirdId).lastRoundPoints, null,
+  "an incomplete set of per-category scores returns an unavailable subtotal");
+equal(finalResult.totals.find(total => total.playerId === noAnswersId).lastRoundPoints, null,
+  "a participant with no saved answers returns an unavailable subtotal");
 await rejects(outsider, "get_tutti_frutti_final_result", {
   target_session_id: started.sessionId
 }, "P0032");
+await rejects(former, "get_tutti_frutti_final_result", {
+  target_session_id: started.sessionId
+}, "P0032");
+const noAnswersResult = await rpc(noAnswers, "get_tutti_frutti_final_result", {
+  target_session_id: started.sessionId
+});
+equal(noAnswersResult.totals.find(total => total.playerId === noAnswersId).lastRoundPoints, null,
+  "a roster member with no answer rows can read the result without an invented zero");
 
 const memberPostgame = await rpc(member, "get_tutti_frutti_postgame_state", {
   target_room_id: room.room_id
@@ -183,7 +242,7 @@ const afterLeave = await rpc(member, "get_tutti_frutti_final_result", {
 });
 equal(afterLeave.canReturnToRoom, false, "historical access survives leaving the Room");
 equal(psql("select count(*) from public.room_session_participants where session_id="
-  + quote(started.sessionId) + "::uuid"), "3", "leaving does not change the frozen roster");
+  + quote(started.sessionId) + "::uuid"), "4", "leaving does not change the frozen roster");
 
 await rpc(host, "close_room");
 const afterCloseRetry = await rpc(member, "score_tutti_frutti_round", closeArgs);
@@ -202,4 +261,4 @@ equal(psql("select has_table_privilege('authenticated','public.room_sessions','U
 equal(psql("select has_table_privilege('authenticated','public.tutti_frutti_rounds','UPDATE')"),
   "f", "clients cannot score rounds directly");
 
-console.log("Tutti Frutti increment 15 local final scoring, atomic lobby return, historical roster privacy, and retry validation passed.");
+console.log(`Tutti Frutti increment 15: final scoring, subtotals (${positiveScores ? "positive" : "zero"}), atomic lobby return, roster privacy and retry passed.`);
