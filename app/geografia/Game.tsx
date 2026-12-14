@@ -37,23 +37,22 @@ export function GeographyGames() {
   }
   return <section className={styles.games} aria-labelledby="games-title">
     <Link className={styles.secondary} href="/geografia">← Explorar Sudamérica</Link>
-    <p><Link className={styles.familyLink} href="/geografia/familia">Ver el avance familiar →</Link></p>
-    <p className={styles.kicker}>Sudamérica · Tu recorrido</p><h1 id="games-title">Seguí explorando</h1><p>Practicá a tu ritmo o probá el desafío de 24 preguntas.</p>
+    <p className={styles.kicker}>Geografía · Sudamérica</p><h1 id="games-title">¡A jugar con Sudamérica!</h1><p>Calentá con una práctica o andá directo al desafío.</p>
     {error?<p role="alert" className={styles.error}>{error} <button onClick={()=>void load()}>Volver a cargar</button></p>:null}
     {!progress&&!error?<p role="status">Buscando tu avance…</p>:null}
     {progress?<>
       {progress.approved?<p className={styles.feedback} role="status">¡Sudamérica completada! Tu logro queda guardado. Podés seguir practicando o volver al desafío.</p>:null}
       <div className={styles.modes}>
-        <article><h2>Practicar</h2><p>Banderas y capitales. Comprobá cada respuesta y repasá las que quieras recordar.</p><p>{progress.practice?`${Object.keys(progress.practice.answers).length} de ${progress.practice.questions.length} respuestas guardadas.`:'Podés pausar y seguir con esta sesión.'}</p><button className={styles.primary} disabled={busy} onClick={()=>void begin('practice')}>{progress.practice?'Continuar práctica':'Empezar práctica'}</button></article>
+        <article><h2>Práctica</h2><p>Banderas y capitales. Comprobá cada respuesta y repasá las que quieras recordar.</p><p>{progress.practice?`${Object.keys(progress.practice.answers).length} de ${progress.practice.questions.length} respuestas guardadas.`:'Podés pausar y seguir con esta sesión.'}</p><button className={styles.primary} disabled={busy} onClick={()=>void begin('practice')}>{progress.practice?'Continuar práctica':'Empezar práctica'}</button></article>
         <article><h2>Desafío de Sudamérica</h2><p>24 preguntas. Sin reloj. Acertá todas para completar Sudamérica. Podés volver a intentar.</p><p>{progress.exam?`${Object.keys(progress.exam.answers).length} de 24 respuestas guardadas.`:'Las respuestas se corrigen al terminar.'}</p><button className={styles.primary} disabled={busy} onClick={()=>void begin('exam')}>{progress.exam?'Continuar desafío':'Empezar desafío'}</button></article>
       </div>
-      <div className={styles.history}>{progress.latestPractice?<Link href={`/geografia/intentos/${progress.latestPractice.id}`}>Ver mi última práctica</Link>:null}{progress.latestExam?<Link href={`/geografia/intentos/${progress.latestExam.id}`}>Ver mi última prueba</Link>:null}</div>
+      <p><Link className={styles.familyLink} href="/geografia/familia">Ver el avance del grupo →</Link></p>
+      <div className={styles.history}>{progress.latestPractice?<Link href={`/geografia/intentos/${progress.latestPractice.id}`}>Ver mi última práctica</Link>:null}{progress.latestExam?<Link href={`/geografia/intentos/${progress.latestExam.id}`}>Ver mi último desafío</Link>:null}</div>
     </>:null}
   </section>;
 }
 
 export function GeographyPlay({id}:{id:string}) {
-  const router=useRouter();
   const [attempt,setAttempt]=useState<GeographyAttempt|null>(null),[index,setIndex]=useState(0),[choices,setChoices]=useState<Record<string,string>>({});
   const [review,setReview]=useState(false),[help,setHelp]=useState(false),[returnToReview,setReturnToReview]=useState(false),[rejectedChoice,setRejectedChoice]=useState<{questionId:string;optionId:string}|null>(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[conflict,setConflict]=useState(false);
@@ -85,7 +84,11 @@ export function GeographyPlay({id}:{id:string}) {
     try {
       const result=await request<{attempt:GeographyAttempt}>(`/api/geografia/intentos/${id}/${action}`,{...payload,operationId:operation.current!.key});
       setAttempt(result.attempt);setChoices(result.attempt.answers);operation.current=null;setConflict(false);
-      if(action==='respuestas'&&returnToReview){setReturnToReview(false);setReview(true);}
+      if(action==='respuestas'&&attempt.mode==='exam') {
+        if(returnToReview||index===attempt.questions.length-1){setReturnToReview(false);setReview(true);}
+        else setIndex(index+1);
+        requestAnimationFrame(()=>title.current?.focus());
+      }
       if(action==='finalizar')requestAnimationFrame(()=>title.current?.focus());
     }catch(error){setError(message(error));setConflict(error instanceof RequestError && error.code==='VERSION_CONFLICT');}
     finally{setBusy(false);}
@@ -104,9 +107,9 @@ export function GeographyPlay({id}:{id:string}) {
   const errors=attempt.questions.filter(q=>q.feedback&&!q.feedback.correct);
   const closed=attempt.status==='completed';
   return <section className={styles.games} aria-labelledby="play-title">
-    <Link className={styles.secondary} href="/geografia/jugar" onClick={event=>{if(busy){event.preventDefault();return;}if(dirty&&!window.confirm('La elección actual todavía no se guardó. ¿Descartarla y dejar la partida para después?'))event.preventDefault();}}>{closed?'← Volver a mis partidas':'Dejar para después'}</Link>
+    <Link className={styles.secondary} href="/geografia/jugar" onClick={event=>{if(busy){event.preventDefault();return;}if(dirty&&!window.confirm('La elección actual todavía no se guardó. ¿Descartarla y dejar la partida para después?'))event.preventDefault();}}>{closed?'← Volver a Geografía':'Pausar partida'}</Link>
     <p className={styles.kicker}>Sudamérica · {attempt.mode==='exam'?'Desafío':'Práctica'}</p>
-    <h1 id="play-title" ref={title} tabIndex={-1}>{closed?(attempt.passed?'¡Sudamérica completada!':'Tu resultado'):question.prompt}</h1>
+    <h1 id="play-title" ref={title} tabIndex={-1}>{closed?(attempt.passed?'¡Sudamérica completada!':'Tu resultado'):review?'Revisá tu desafío':question.prompt}</h1>
     {error?<p className={styles.error} role="alert">{error}</p>:null}
     {conflict?<div role="alert" className={styles.error}><p>Esta partida cambió en otro dispositivo. La elección actual no se guardó.</p><button className={styles.secondary} disabled={busy} onClick={()=>void load()}>Ver estado actualizado</button></div>:null}
     {rejectedChoice&&!conflict&&<p className={styles.hint}>La elección de la pregunta {attempt.questions.findIndex(q=>q.id===rejectedChoice.questionId)+1} no se guardó. <button className={styles.secondary} disabled={busy||closed||conflict} onClick={()=>{setReview(false);setIndex(attempt.questions.findIndex(q=>q.id===rejectedChoice.questionId));setChoices({...choices,[rejectedChoice.questionId]:rejectedChoice.optionId});setRejectedChoice(null);requestAnimationFrame(()=>title.current?.focus());}}>Revisar esa pregunta</button></p>}
@@ -126,12 +129,12 @@ export function GeographyPlay({id}:{id:string}) {
         <fieldset className={styles.options} disabled={busy||conflict||attempt.mode==='practice'&&!!saved}><legend>Elegí una respuesta</legend>{question.options.map(option=><label key={option.id} className={selected===option.id?styles.selected:undefined}><input type="radio" name="answer" value={option.id} checked={selected===option.id} onChange={()=>setChoices({...choices,[question.id]:option.id})}/><span>{option.label}</span></label>)}</fieldset>
       </div>
       {question.feedback?<p className={question.feedback.correct?styles.feedback:styles.feedbackWrong} role="status">{question.feedback.correct?'¡Correcto!':'Para recordar:'} {question.feedback.explanation}</p>:null}
-      <div className={styles.actions}><button className={styles.primary} disabled={busy||conflict||!selected||!dirty} onClick={()=>void mutate('respuestas')}>{busy?'Guardando…':attempt.mode==='exam'&&returnToReview?'Guardar y volver a la revisión':attempt.mode==='practice'?'Comprobar':'Guardar respuesta'}</button>{dirty?<button className={styles.secondary} disabled={busy} onClick={()=>{setChoices({...choices,[question.id]:saved??''});if(returnToReview){setReturnToReview(false);setReview(true);}}}>Descartar elección</button>:saved?<span role="status">Respuesta guardada</span>:null}</div>
-      {attempt.mode==='practice'&&<><p className={styles.hint}>Tramo {Math.floor(index/6)+1} de {Math.ceil(attempt.questions.length/6)} · Pregunta {index%6+1} de {Math.min(6,attempt.questions.length-Math.floor(index/6)*6)}</p>{attempt.questions.slice(Math.floor(index/6)*6,Math.min(attempt.questions.length,Math.floor(index/6)*6+6)).every(q=>!!attempt.answers[q.id])&&<div className={styles.feedback} role="status"><strong>Tramo completado</strong><p>Ya respondiste todas las preguntas de este tramo.</p><button className={styles.secondary} disabled={busy||conflict} onClick={()=>router.push('/geografia/jugar')}>Dejar para después</button>{Math.floor(index/6)*6+6<attempt.questions.length&&<button className={styles.primary} onClick={()=>move(Math.floor(index/6)*6+6)}>Seguir explorando</button>}</div>}</>}
+      <div className={styles.actions}>{(!saved||dirty)&&<button className={styles.primary} disabled={busy||conflict||!selected||!dirty} onClick={()=>void mutate('respuestas')}>{busy?'Guardando…':attempt.mode==='exam'&&returnToReview?'Guardar y volver a la revisión':attempt.mode==='practice'?'Comprobar':index===attempt.questions.length-1?'Guardar y revisar':'Guardar y seguir'}</button>}{dirty?<button className={styles.secondary} disabled={busy} onClick={()=>{setChoices({...choices,[question.id]:saved??''});if(returnToReview){setReturnToReview(false);setReview(true);}}}>Descartar elección</button>:saved?<span role="status">Respuesta guardada</span>:null}</div>
+
       <details className={styles.review}><summary>Ir a una pregunta</summary><ol>{attempt.questions.map((q,i)=><li key={q.id}><button className={styles.secondary} disabled={busy||conflict} onClick={()=>move(i)}>Pregunta {i+1}: {attempt.answers[q.id]?'Respondida':'Pendiente'}</button></li>)}</ol></details>
-      <nav className={styles.actions} aria-label="Preguntas"><button className={styles.secondary} disabled={busy||index===0} onClick={()=>move(index-1)}>Anterior</button><button className={styles.secondary} disabled={busy||index===attempt.questions.length-1} onClick={()=>move(index+1)}>Siguiente</button>{complete?<button className={styles.primary} disabled={busy||dirty||conflict} onClick={()=>void mutate('finalizar')}>{attempt.mode==='exam'?'Terminar desafío':'Ver resultado'}</button>:null}</nav>
+      <nav className={styles.actions} aria-label="Preguntas"><button className={styles.secondary} disabled={busy||index===0} onClick={()=>move(index-1)}>Anterior</button><button className={saved?styles.primary:styles.secondary} disabled={busy||conflict||index===attempt.questions.length-1} onClick={()=>move(index+1)}>Siguiente</button>{complete?<button className={styles.primary} disabled={busy||dirty||conflict} onClick={()=>void mutate('finalizar')}>{attempt.mode==='exam'?'Terminar desafío':'Ver resultado'}</button>:null}</nav>
       </>}
-      <p className={styles.hint}>Tus respuestas confirmadas quedan guardadas. Podés pausar y continuar con esta sesión.</p>
+      <p className={styles.hint}>Podés pausar: tus respuestas guardadas te esperan cuando vuelvas.</p>
     </>}
     {help&&<div role="dialog" aria-modal="true" aria-labelledby="help-title" className={styles.help}><section data-geography-help><h2 id="help-title">Fichas de Sudamérica</h2><button ref={helpClose} className={styles.secondary} onClick={closeHelp}>Cerrar fichas</button><ul>{countries.map(country=><li key={country.id}><Link href={`/geografia/${country.id}`}><strong>{country.name}</strong> · {country.capital}</Link><p>{country.capitalLocation}</p></li>)}</ul></section></div>}
   </section>;

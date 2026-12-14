@@ -62,7 +62,8 @@ function renderImpostorGameEntry(content: ReactNode) {
 function renderPlatformGameEntries(
   roomState: ActiveRoomContextState,
   options: { onRetryActiveRoom?: () => void } = {},
-  hasRecognizedGroup = false
+  hasRecognizedGroup = false,
+  geographyEnabled = false
 ) {
   const activeRoomHref =
     roomState.status === "success"
@@ -145,6 +146,15 @@ function renderPlatformGameEntries(
   return (
     <>
       {renderImpostorGameEntry(impostorContent)}
+      {geographyEnabled && <section className="game-entry" aria-labelledby="geography-entry-title">
+        <div className="game-entry__art game-entry__art--geography" aria-hidden="true">🌎</div>
+        <div className="game-entry__content">
+          <p className="game-entry__label">Juegos</p>
+          <h2 id="geography-entry-title">Geografía</h2>
+          <p>¿Cuánto sabés de Sudamérica? Jugá con sus banderas y capitales.</p>
+          <Link className="game-entry__cta" href="/geografia">Jugar a Geografía</Link>
+        </div>
+      </section>}
       <DictionaryHomeCard />
       <CadaverHomeCard />
       <section className="game-entry" aria-labelledby="tutti-frutti-entry-title">
@@ -206,12 +216,12 @@ function PlatformGroupDetails({ context }: { context: RecognizedPlatformContext 
 export function renderPlatformHomeContext(
   state: PlatformBootstrapState,
   roomState: ActiveRoomContextState = { status: "idle" },
-  options: { onRetryActiveRoom?: () => void; onRetryBootstrap?: () => void; onRecognizedContext?: (context: RecognizedPlatformContext) => void } = {},
+  options: { onRetryActiveRoom?: () => void; onRetryBootstrap?: () => void; onRecognizedContext?: (context: RecognizedPlatformContext) => void; geographyEnabled?: boolean } = {},
 ) {
   if (state.status === "loading") {
     return (
       <>
-        {renderPlatformGameEntries(roomState, options)}
+        {renderPlatformGameEntries(roomState, options, false, options.geographyEnabled)}
         <section className="home-platform-context" aria-live="polite">
           <h2>Comprobando tu grupo...</h2>
         </section>
@@ -222,7 +232,7 @@ export function renderPlatformHomeContext(
   if (state.status === "recognized") {
     return (
       <>
-        {renderPlatformGameEntries(roomState, options, true)}
+        {renderPlatformGameEntries(roomState, options, true, options.geographyEnabled)}
         <PlatformGroupDetails key={state.group.id} context={{ group: state.group, player: state.player }} />
       </>
     );
@@ -231,7 +241,7 @@ export function renderPlatformHomeContext(
   if (state.status === "unrecognized") {
     return (
       <>
-        {renderPlatformGameEntries(roomState, options)}
+        {renderPlatformGameEntries(roomState, options, false, options.geographyEnabled)}
         <section
           className="home-platform-context home-platform-context--onboarding"
           aria-labelledby="home-group-onboarding-title"
@@ -249,7 +259,7 @@ export function renderPlatformHomeContext(
   if (state.status === "inconsistent") {
     return (
       <>
-        {renderPlatformGameEntries(roomState, options)}
+        {renderPlatformGameEntries(roomState, options, false, options.geographyEnabled)}
         <section className="home-platform-context" aria-live="polite">
           <h2>No pudimos recuperar correctamente tu grupo.</h2>
           <p>No pudimos recuperar el grupo asociado a esta identidad.</p>
@@ -270,7 +280,7 @@ export function renderPlatformHomeContext(
   if (state.status === "connection-error") {
     return (
       <>
-        {renderPlatformGameEntries(roomState, options)}
+        {renderPlatformGameEntries(roomState, options, false, options.geographyEnabled)}
         <section className="home-platform-context" aria-live="polite">
           <h2>No pudimos comprobar tu grupo ahora.</h2>
           <p>Revisá tu conexión e intentá cargar de nuevo la información del grupo.</p>
@@ -290,7 +300,7 @@ export function renderPlatformHomeContext(
 
   return (
     <>
-      {renderPlatformGameEntries(roomState, options)}
+      {renderPlatformGameEntries(roomState, options, false, options.geographyEnabled)}
       <section className="home-platform-context" aria-live="polite">
         <p>Gestioná tu grupo desde acá para empezar a jugar.</p>
         <PlatformGroupOnboardingActions
@@ -301,7 +311,7 @@ export function renderPlatformHomeContext(
   );
 }
 
-export function PlatformHomeContextShell() {
+export function PlatformHomeContextShell({ geographyEnabled = false }: { geographyEnabled?: boolean }) {
   const [state, setState] = useState<PlatformBootstrapState>({
     status: "loading",
   });
@@ -334,6 +344,7 @@ export function PlatformHomeContextShell() {
   }, []);
 
   return renderPlatformHomeContext(state, roomState, {
+    geographyEnabled,
     onRetryActiveRoom: retry,
     onRetryBootstrap: retryBootstrap,
     onRecognizedContext: handleRecognizedContext

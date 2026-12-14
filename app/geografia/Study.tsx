@@ -5,23 +5,23 @@ import { countries, geographyContent, regionalFacts, type GeographyCountry } fro
 import styles from "./geography.module.css";
 
 export function GeographyFrame({ children }: { children: React.ReactNode }) {
-  return <main className="impostor">
-    <header className="impostor-nav"><Link className="impostor-back" href="/">Juegos Familiares</Link><Link className={styles.back} href="/">Juegos</Link></header>
+  return <main className="impostor"><div className={styles.frame}>
+    <header className="impostor-nav"><Link className="impostor-back" href="/">Juegos Familiares</Link></header>
     <div className={styles.content}>{children}</div>
-  </main>;
+  </div></main>;
 }
 
 export function RegionStudy() {
   return <GeographyFrame>
     <section className={styles.hero} aria-labelledby="region-title">
-      <div><span className={styles.kicker}>Geografía · Tu recorrido</span><h1 id="region-title">Descubrí Sudamérica</h1><p>12 países para explorar. ¿Empezamos por las banderas y capitales?</p><Link className={styles.primary} href="/geografia/jugar">Practicar <span aria-hidden="true"> →</span></Link><p><Link className={styles.studyLink} href="#paises">Explorar los 12 países</Link></p></div>
+      <div><span className={styles.kicker}>Geografía · Banderas y capitales</span><h1 id="region-title">¿Cuánto sabés de Sudamérica?</h1><p>Reconocé banderas, encontrá capitales y poné a prueba lo que sabés de 12 países.</p><Link className={styles.primary} href="/geografia/jugar">Jugar <span aria-hidden="true"> →</span></Link><p><Link className={styles.studyLink} href="#paises">Explorar los 12 países</Link></p></div>
       <Image className={styles.map} src="/geografia/maps/south-america.svg" width={640} height={480} priority alt="Mapa de Sudamérica con sus 12 países: Argentina, Bolivia, Brasil, Chile, Colombia, Ecuador, Guyana, Paraguay, Perú, Surinam, Uruguay y Venezuela. El norte está arriba." />
     </section>
-    <details className={styles.factsDisclosure}><summary>Antes de empezar: tres datos sobre Sudamérica</summary><section className={styles.facts} aria-label="Tres miradas sobre Sudamérica">{regionalFacts.map(fact => <article className={styles.fact} key={fact.category}><span className={styles.kicker}>{fact.category}</span><h2>{fact.title}</h2><p>{fact.text}</p><a href={fact.source}>Fuente: {fact.sourceName}</a></article>)}</section></details>
-    <section id="paises" aria-labelledby="countries-title"><h2 id="countries-title">Un país a la vez</h2><p>Elegí una ficha para conocer su bandera y encontrar su capital en el mapa.</p>
+    <details className={styles.factsDisclosure}><summary>Curiosidades de Sudamérica</summary><section className={styles.facts} aria-label="Tres miradas sobre Sudamérica">{regionalFacts.map(fact => <article className={styles.fact} key={fact.category}><span className={styles.kicker}>{fact.category}</span><h2>{fact.title}</h2><p>{fact.text}</p><a href={fact.source}>Fuente: {fact.sourceName}</a></article>)}</section></details>
+    <section id="paises" aria-labelledby="countries-title"><h2 id="countries-title">Conocé los 12 países</h2><p>Elegí una ficha para conocer su bandera y encontrar su capital en el mapa.</p>
       <ul className={styles.grid}>{countries.map(country => <li key={country.id}><Link className={styles.card} href={`/geografia/${country.id}`}><Image src={country.flag} width={64} height={48} alt="" /><span><strong>{country.name}</strong><span>{country.capital}</span></span></Link></li>)}</ul>
     </section>
-    <p><Link className={styles.primary} href="/geografia/jugar">Practicar y rendir la prueba →</Link></p>
+    <p><Link className={styles.primary} href="/geografia/jugar">Jugar con banderas y capitales →</Link></p>
     <Sources />
   </GeographyFrame>;
 }
